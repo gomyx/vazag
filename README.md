@@ -1,77 +1,66 @@
 # vazag
 
-vazag handles flow report for YAML documents with no configuration and no third-party packages.
+vazag handles lens info for image metadata with no configuration and no third-party packages.
 
-vazag - flow report for YAML documents, in TypeScript
+vazag - lens info for image metadata, in Python
 
+## More docs
 
-## Documentation
-
-- [Usage guide](./USAGE.md): commands, flags and exit codes
-- [Design notes](./DESIGN.md): scope and the decisions behind the output format
-- [FAQ](./FAQ.md): common questions about flow report
-- [Changelog](./CHANGELOG.md): what changed in each release
-- [Examples](./EXAMPLES.md): sample inputs and the reports they produce
-- [Releases](https://github.com/gomyx/vazag/releases) and [wiki](https://github.com/gomyx/vazag/wiki)
+- [Usage](./USAGE.md)
+- [Design](./DESIGN.md)
 
 ## Running it
 
 ```sh
-npx vazag sample.yaml
+python -m vazag sample.exif
 ```
 
 From code:
 
-```ts
-import { run } from "./index";
+```python
+from main import run
 
-process.exitCode = run(["--format ndjson", "sample.yaml"]);
+code = run(["--format ndjson", "sample.exif"])
+raise SystemExit(code)
 ```
 
 Exit codes: 0 clean, 1 findings, 2 unreadable input.
 
 ## Motivation
 
-The short version: merge keys (<<) are a 1.1 extension that some 1.2 parsers drop. Also, tabs are not allowed for indentation, only spaces.
+It is easy to assume this is solved. It is not: XMP and IPTC can hold conflicting values for the same field, while metadata can leak location and device details when images are shared.
 
 ## Getting it
 
 ```sh
-npm install github:gomyx/vazag
+pip install git+https://github.com/gomyx/vazag
 ```
 
-Single file, standard library only. Works on Node 20 or newer.
+Single file, standard library only. Works on Python 3.10 or newer.
 
 ## What it catches
 
-- Anchors and aliases can expand exponentially (the billion laughs pattern).
-- The Norway problem: unquoted NO, off and y become booleans under YAML 1.1.
-- YAML 1.1 and 1.2 disagree on octal literals and boolean spellings.
-- A document can hold several streams separated by ---.
+- Resizing tools often drop metadata silently.
+- EXIF date-times have no time zone unless the offset tags are present.
+- GPS coordinates in EXIF are rationals in degrees, minutes and seconds.
+- EXIF orientation means stored pixels may be rotated relative to display.
 
 ## Flags
 
 | Option | Effect |
 |---|---|
-| `-` | read from stdin |
-| `--format ndjson` | one JSON object per finding |
 | `--write` | save a repaired copy as <input>.fixed |
-| `--fail-fast` | stop at the first finding |
+| `--silent` | suppress output; rely on the exit code |
+| `--format ndjson` | one JSON object per finding |
 
 ## Known gaps
 
-Speed is secondary to correct, repeatable results.
+Only the common dialects are covered; exotic ones are reported as unknown.
 
 ## Questions
 
-**Is the ordering deterministic?**
-Findings are ordered by position, then by rule name.
-
 **Why one file?**
 So it can be vendored into a repo and reviewed in a few minutes.
-
-**How big can inputs be?**
-Inputs are processed document by document, so size is bounded by disk, not memory.
 
 **Does it work in pipelines?**
 That is the main use. Check the exit code, or parse the ndjson.
@@ -79,22 +68,22 @@ That is the main use. Check the exit code, or parse the ndjson.
 
 ## Helping out
 
-Patches with a fixture are easy to merge.
+Bug reports with a tiny reproducing tag get fixed first.
 
-## Notes on YAML documents
+## Notes on image metadata
 
-Merge keys (<<) are a 1.1 extension that some 1.2 parsers drop. Tabs are not allowed for indentation, only spaces. Anchors and aliases can expand exponentially (the billion laughs pattern). The Norway problem: unquoted NO, off and y become booleans under YAML 1.1. YAML 1.1 and 1.2 disagree on octal literals and boolean spellings. A document can hold several streams separated by ---.
+XMP and IPTC can hold conflicting values for the same field. Metadata can leak location and device details when images are shared. Resizing tools often drop metadata silently. EXIF date-times have no time zone unless the offset tags are present. GPS coordinates in EXIF are rationals in degrees, minutes and seconds. EXIF orientation means stored pixels may be rotated relative to display.
 
 ## Sample output
 
 ```
-vazag [pass] document #1: merge keys (<<) are a 1.1 extension that some 1.2 parsers dr
-vazag [note] document #2: tabs are not allowed for indentation, only spaces
-vazag [note] document #3: anchors and aliases can expand exponentially (the billion la
-vazag [pass] document #4: the Norway problem: unquoted NO, off and y become booleans u
-vazag [repair] document #5: YAML 1.1 and 1.2 disagree on octal literals and boolean spel
-vazag [repair] document #6: a document can hold several streams separated by ---
-vazag [note] document #7: merge keys (<<) are a 1.1 extension that some 1.2 parsers dr
+vazag [pass] tag #1: XMP and IPTC can hold conflicting values for the same field
+vazag [pass] tag #2: metadata can leak location and device details when images ar
+vazag [repair] tag #3: resizing tools often drop metadata silently
+vazag [note] tag #4: EXIF date-times have no time zone unless the offset tags are
+vazag [repair] tag #5: GPS coordinates in EXIF are rationals in degrees, minutes an
+vazag [repair] tag #6: EXIF orientation means stored pixels may be rotated relative
+vazag [repair] tag #7: XMP and IPTC can hold conflicting values for the same field
 ```
 
 ## Tests
@@ -103,8 +92,8 @@ Each rule has a fixture under tests/ and an expected report; the runner diffs th
 
 ## Choices made
 
-Flags only, no config file. Findings go to stdout, diagnostics to stderr. Output is ordered and reproducible.
+Findings go to stdout, diagnostics to stderr. Strict by default, with flags to loosen. Ambiguity is reported, never guessed.
 
 ## History
 
-- v0.1.0: initial tagged release.
+- main: work in progress.
